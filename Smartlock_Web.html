@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Lock System</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+
+    <style>
+        /* Global Reset and Typography */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        :root {
+            --color-primary: #4f46e5; /* Indigo-600 */
+            --color-primary-dark: #4338ca; /* Indigo-700 */
+            --color-primary-light: #eef2ff; /* Indigo-100 */
+            --color-success: #10b981; /* Green-500 */
+            --color-danger: #ef4444; /* Red-500 */
+            --color-warning: #f59e0b; /* Yellow-500 */
+            --color-background: #f1f3f6; /* Gray-50 */
+            --color-text: #1f2937; /* Gray-800 */
+            --color-muted: #6b7280; /* Gray-500 */
+            --color-border: #d1d5db; /* Gray-300 */
+            --spacing-small: 8px;
+            --spacing-medium: 16px;
+            --spacing-large: 32px;
+        }
+        
+        body {
+            font-size: 18px; /* Increased base font size */
+            line-height: 1.5;
+            min-height: 100vh;
+            background-color: var(--color-background);
+        }
+
+        /* Utility Classes */
+        .text-small { font-size: 0.875rem; }
+        .text-error { color: var(--color-danger); }
+        .text-muted { color: var(--color-muted); }
+        .mt-small { margin-top: var(--spacing-small); }
+        .font-bold { font-weight: 700; }
+        .font-mono { font-family: monospace; }
+
+        /* Typography */
+        .main-title {
+            font-size: 2.5rem; /* Slightly larger heading */
+            font-weight: 800;
+            color: var(--color-text);
+            margin-bottom: var(--spacing-small);
+        }
+        .section-title {
+            font-size: 1.75rem; /* Slightly larger heading */
+            font-weight: 700;
+            color: var(--color-text);
+            margin-top: var(--spacing-large);
+            margin-bottom: var(--spacing-medium);
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: var(--spacing-small);
+        }
+
+        /* Layout & Containers */
+        .page-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 16px; /* Default for mobile */
+        }
+        .card {
+            background-color: rgb(245, 248, 250);
+            padding: var(--spacing-medium);
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            margin-bottom: var(--spacing-medium);
+        }
+        .dashboard-container {
+            padding-top: var(--spacing-large);
+        }
+
+        /* Navigation */
+        .navbar {
+            background-color: rgb(199, 218, 223);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            padding: var(--spacing-medium);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .navbar-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Tenant Specific Styles */
+        .tenant-card {
+            padding: var(--spacing-medium);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+        .card-header-title {
+            font-size: 1.5rem; /* Slightly larger heading */
+            font-weight: 700;
+            color: var(--color-text);
+        }
+        
+        /* Status Tags */
+        .status-tag {
+            padding: 4px 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            border-radius: 9999px;
+            text-transform: uppercase;
+        }
+        .tag-frozen {
+            background-color: var(--color-danger);
+            color: white;
+        }
+        .tag-unfrozen {
+            background-color: var(--color-success);
+            color: white;
+        }
+
+        /* Tenant Card Status Colors */
+        .card-frozen {
+            background-color: #fee2e2; /* Red-50 */
+            border: 1px solid #fca5a5; /* Red-300 */
+        }
+        .card-unfrozen {
+            background-color: #ecfdf5; /* Green-50 */
+            border: 1px solid #a7f3d0; /* Green-300 */
+        }
+        
+        .tenant-details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4px 8px;
+            font-size: 1rem; /* Adjusted for better readability */
+            color: #4b5563; /* Gray-600 */
+            margin-bottom: 16px;
+        }
+        .text-enrolled { color: #065f46; /* Green-700 */ }
+        .text-unenrolled { color: #b45309; /* Yellow-700 */ }
+
+
+        /* Toggle Buttons */
+        .btn {
+            padding: 12px 20px; /* Increased button padding */
+            border-radius: 8px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.15s ease-in-out, opacity 0.15s ease-in-out;
+        }
+        .btn-full { width: 100%; }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-toggle { font-weight: 700; color: white; }
+        .btn-toggle-unfreeze {
+            background-color: var(--color-success);
+        }
+        .btn-toggle-unfreeze:hover:not(:disabled) {
+            background-color: #059669;
+        }
+        .btn-toggle-freeze {
+            background-color: var(--color-danger);
+        }
+        .btn-toggle-freeze:hover:not(:disabled) {
+            background-color: #dc2626; /* Red-700 */
+        }
+ 
+        /* Delete Tenant Button */
+        .btn-delete{
+            background-color: #b91c1c; /* Red-700 */
+             color: white;
+             font-weight: 700;
+            margin-top: 8px;
+        }
+
+        .btn-delete:hover {
+            background-color: #991b1b; /* Darker Red */
+        }
+
+        .btn-cancel {
+            background: #6b7280; /* gray-500 */
+            color: white;
+            font-weight: 600;
+            padding: 10px 16px;
+            border-radius: 8px;
+            }            
+
+        .btn-primary {
+        background-color: var(--color-primary);
+        color: white;
+        padding: 10px 18px;
+        border-radius: 8px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.2s ease;
+        }
+
+        .btn-primary:hover {
+        background-color: #0056b3; /* darker blue */
+        }
+
+        .modal  {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+        }
+
+        .hidden {
+         display: none;
+          }
+
+        .modal-content {
+        background: white;
+        padding: 24px;
+        border-radius: 12px;
+        width: 320px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        text-align: center;
+        }
+
+        .modal-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+        color: #b91c1c; /* red */
+        }
+
+        .modal-text {
+        margin-bottom: 20px;
+        color: #374151; /* gray-700 */
+        }
+
+        .modal-content label {
+        display: block;
+        margin-bottom: 0.8rem;
+        }
+        .modal-content span {
+        display: block;
+        font-size: 0.9rem;
+        margin-bottom: 0.2rem;
+        color: #555;
+        }
+        .modal-content input {
+        width: 100%;
+        padding: 0.5rem;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        }
+
+        .modal-actions {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        }
+
+        .modal-actions button {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        }
+
+        .modal-success-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+        color: var(--color-success);
+        }
+
+        @keyframes fadeIn {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+        }
+        .roster-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        }
+
+        .title-row {
+        display: flex;
+        align-items: center;      /* keeps button aligned vertically with h1 */
+        justify-content: space-between; /* pushes button to the far right */
+        gap: 1rem; /* optional: adds spacing between h1 and button */
+        }
+
+        /* Info/Note Boxes */
+        .info-box {
+            padding: var(--spacing-medium);
+            text-align: center;
+            background-color: #f9fafb; /* Gray-50 */
+            border-radius: 12px;
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+            color: var(--color-muted);
+        }
+
+        /* Loader and Error */
+        .loader-overlay {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--color-background);
+        }
+        .loader-card {
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-top: 4px solid var(--color-primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error-message {
+            position: fixed;
+            top: 80px;
+            right: 16px;
+            padding: 16px;
+            background-color: #fef2f2; /* Red-100 */
+            border: 1px solid #fecaca; /* Red-400 */
+            color: #b91c1c; /* Red-700 */
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 50;
+        }
+        .tenant-roster-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: var(--spacing-medium);
+        }
+
+        /* Media Queries for Desktop/Tablet */
+        @media (min-width: 768px) {
+            .page-container {
+                padding: 32px;
+            }
+            .tenant-roster-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .tenant-roster-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div class="loader-overlay" id="loading-spinner">
+            <div class="card loader-card">
+                <div class="spinner"></div>
+                <p class="text-lg font-medium text-gray-700">Connecting to Realtime Database...</p>
+                <p class="text-error mt-small" id="error-message-loading"></p>
+            </div>
+        </div>
+    </div>
+    
+            <!-- Where tenants will render -->
+            <div id="tenant-list"></div>
+        </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2 class="modal-title">Confirm Delete</h2>
+            <p class="modal-text">Are you sure you want to delete this tenant?</p>
+            <div class="modal-actions">
+                <button id="confirm-delete" class="btn btn-delete">Yes, Delete</button>
+                <button id="cancel-delete" class="btn btn-cancel">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+        <!-- Enrollment Modal -->
+    <div id="enrollModal" class="modal hidden">
+        <div class="modal-content">
+            <h2 class="modal-title">Enroll New Tenant</h2>
+                <form id="enrollForm">
+
+        <label>
+            <span>House No</span>
+            <input id="tenantHouse" type="text" required>
+        </label>
+
+        <label>
+            <span>Phone</span>
+            <input id="tenantPhone" type="tel" required>
+        </label>
+
+        <div class="modal-actions">
+            <button type="button" onclick="closeEnrollModal()">Cancel</button>
+            <button type="submit">Finalize Enroll</button>
+        </div>
+        </form>
+    </div>
+    </div>
+
+            <!-- Success Modal -->
+    <div id="success-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2 class="modal-success-title">✅ Enrollment Successful</h2>
+            <p id="success-message" class="modal-text">Tenant enrolled successfully!</p>
+            <div class="modal-actions">
+                <button id="close-success" class="btn btn-primary">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tenant ID Prompt Modal -->
+    <div id="tenantIdModal" class="modal hidden">
+    <div class="modal-content">
+    <h2 class="modal-title">New Tenant Enrollment</h2>
+    <p>Enter a Tenant ID to begin enrollment:</p>
+    <input id="tenantIdInput" type="text" required placeholder="Tenant ID">
+    <div class="modal-actions">
+        <button type="button" onclick="closeTenantIdModal()">Cancel</button>
+        <button type="button" onclick="confirmTenantId()">Continue</button>
+    </div>
+    </div>
+    </div>
+
+    <!-- Generic Status Modal -->
+    <div id="statusModal" class="modal hidden">
+    <div class="modal-content">
+    <h2 id="statusTitle"></h2>
+    <p id="statusMessage"></p>
+    <button onclick="closeStatusModal()">OK</button>
+    </div>
+    </div>
+
+
+    <script>
+        // ---  CONFIGURATION ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyBhTNWEKjot7kwQlYKQ0bwRCyHim60_ZOI",
+          authDomain: "smartlock1308.firebaseapp.com",
+          databaseURL: "https://smartlock1308-default-rtdb.firebaseio.com",
+          projectId: "smartlock1308",
+          storageBucket: "smartlock1308.firebasestorage.app",
+          messagingSenderId: "737422992107",
+          appId: "1:737422992107:web:0c8464174052bf4b2d94ae",
+          measurementId: "G-CKWN1ZG3XV"
+       };
+        
+        // Initialize Firebase
+        const app = firebase.initializeApp(firebaseConfig);
+        const db = app.database();
+        
+        // Global state variables
+        let isLoading = true;
+        let errorMessage = null;
+
+        // ---  Helper Functions for DOM Manipulation ---
+        function renderLoadingState(show) {
+            const loadingElement = document.getElementById('loading-spinner');
+            if (loadingElement) {
+                loadingElement.style.display = show ? 'flex' : 'none';
+            }
+        }
+
+        function renderError(message) {
+            const errorElement = document.getElementById('error-message-loading');
+            if (errorElement) {
+                errorElement.textContent = message;
+            }
+        }
+
+        function createTenantCardHTML(tenant, isUpdating) {
+            const isFrozen = tenant.status === 'frozen';
+            const isEnrolled = tenant.enrolled;
+            
+            const cardClass = isFrozen ? 'card-frozen' : 'card-unfrozen';
+            const statusTagClass = isFrozen ? 'tag-frozen' : 'tag-unfrozen';
+            const enrolledTextClass = isEnrolled ? 'text-enrolled' : 'text-unenrolled';
+            const buttonClass = isFrozen ? 'btn-toggle-unfreeze' : 'btn-toggle-freeze';
+            const buttonText = isFrozen ? 'UNFREEZE ACCESS (Allow Entry)' : 'FREEZE ACCESS (Deny Entry)';
+            const disabledAttribute = isUpdating ? 'disabled' : '';
+
+            return `
+                <div class="tenant-card ${cardClass}">
+                    <div class="card-header">
+                        <h4 class="card-header-title">Unit: ${tenant.houseNumber}</h4>
+                        <span class="status-tag ${statusTagClass}">${tenant.status}</span>
+                    </div>
+                    
+                    <div class="tenant-details-grid">
+                        <p><strong>Fingerprint ID:</strong> <span class="font-mono">${tenant.fingerprintId}</span></p>
+                        <p><strong>Phone Number:</strong> ${tenant.phoneNumber}</p>
+                        <p class="${enrolledTextClass}"><strong>Enrolled:</strong> ${isEnrolled ? 'Yes' : 'No'}</p>
+                        <p><strong>Lock Status:</strong> ${isFrozen ? 'Frozen' : 'Active'}</p>
+                    </div>
+                    
+
+                    <!-- Freeze/Unfreeze Button -->
+                    <button
+                        onclick="handleToggleStatus('${tenant.fingerprintId}', '${tenant.status}')"
+                        ${disabledAttribute}
+                        class="btn btn-full btn-toggle ${buttonClass}"
+                    >
+                        ${isUpdating ? 'Updating...' : buttonText}
+                    </button>
+
+                     <!-- Delete Button -->
+                    <button
+                        onclick="handleDeleteTenant('${tenant.fingerprintId}')"
+                        class = "btn  btn-full  btn-toggle  btn-delete"
+                    >
+                        Delete Tenant
+                    </button>
+                </div>
+            `;
+        }
+        
+        // --- Main Render Function ---
+        function renderApp(tenants) {
+            const appRoot = document.getElementById('root');
+            
+            let tenantCardsHtml = '';
+            if (tenants.length === 0) {
+                tenantCardsHtml = `
+                    <div class="info-box">
+                        No tenants found in the database path 'tenants'.
+                        <p class='mt-small'>Make sure your data is structured as requested and that your database rules allow <strong>unauthenticated</strong> read/write access.</p>
+                    </div>
+                `;
+            } else {
+                tenantCardsHtml = tenants.map(tenant => createTenantCardHTML(tenant, isLoading)).join('');
+            }
+
+            appRoot.innerHTML = `
+                <nav class="navbar">
+                    <div class="navbar-content">
+                      <h1 class="text-xl font-bold" style="color: var(--color-primary-dark);">Smart Lock System</h1>  
+                    </div>
+                </nav>
+
+                ${errorMessage ? `
+                    <div class="error-message">
+                        <p class="font-bold">Error:</p>
+                        <p>${errorMessage}</p>
+                    </div>
+                ` : ''}
+
+                  <main class="page-container dashboard-container">
+
+                    <header class="mb-large">
+                        <div class="title-row">
+                        <h1 class="main-title">Tenant Access Roster</h1>
+                        <button onclick="startEnrollment()" class="btn btn-toggle btn-toggle-unfreeze">
+                            Enroll Tenant
+                        </button>
+                        </div> 
+                        <p class="text-small text-muted">
+                        This dashboard allows you to enroll new tenants, delete existing ones and also freeze and unfreeze existing tenants.
+                        </p>
+                    </header>
+
+                <div class="roster-header">
+                    <h2 class="section-title">Manage Tenants (${tenants.length})</h2>
+                </div>
+
+                <div class="tenant-roster-grid">
+                    ${tenantCardsHtml}
+                </div>
+
+                </main>
+            `;
+        }
+
+        // ---  Firebase Logic ---
+
+        // Toggle Status and Update RTDB
+        async function handleToggleStatus(fingerprintId, currentStatus) {
+            if (!fingerprintId) return;
+            
+            isLoading = true;
+            
+            const newStatus = currentStatus === 'active' ? 'frozen' : 'active';
+            const tenantRef = db.ref(`tenants/${fingerprintId}`);
+
+            try {
+                await tenantRef.update({ 
+                    status: newStatus 
+                });
+                console.log(`Status updated for Tenant ID ${fingerprintId} to ${newStatus}`);
+                errorMessage = null;
+            } catch (e) {
+                console.error("RTDB update failed:", e);
+                errorMessage = `Failed to set status to ${newStatus}. This may be due to restrictive database rules.`;
+            } finally {
+                isLoading = false;
+            }
+        }
+        
+        // Realtime Database Listener for Tenants
+        document.addEventListener('DOMContentLoaded', () => {
+            renderLoadingState(true);
+            const tenantsRef = db.ref('tenants');
+
+            tenantsRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                console.log("🔥 Raw tenant data from Firebase:", data);
+
+                const loadedTenants = [];
+
+                if (data) {
+                    Object.entries(data).forEach(([fingerprintId, tenantData]) => {
+                        console.log("➡️ Processing tenant:", fingerprintId, tenantData);
+
+                        loadedTenants.push({
+                        fingerprintId: fingerprintId, 
+                        houseNumber: tenantData.house || tenantData.houseNumber || 'N/A',
+                        phoneNumber: tenantData.phone || tenantData.phoneNumber || 'N/A',
+                        enrolled: tenantData.enrolled || false,
+                        status: tenantData.status || 'active', 
+                    });
+
+                    });
+                }
+
+                loadedTenants.sort((a, b) => a.houseNumber.localeCompare(b.houseNumber));
+
+                isLoading = false;
+                renderLoadingState(false);
+                renderApp(loadedTenants);
+
+                console.log(`✅ Successfully loaded ${loadedTenants.length} tenants.`);
+            }, (dbError) => {
+                console.error("❌ RTDB fetch failed:", dbError);
+                errorMessage = "Failed to fetch tenant data in real-time. Check database rules.";
+                isLoading = false;
+                renderLoadingState(false);
+                renderApp([]);
+            });
+
+            });
+
+            
+            //  Listen for ESP32 delete status updates
+            db.ref("system/delete/status").on("value", (snapshot) => {
+            const status = snapshot.val();
+            if (!status) return;
+
+            if (status === "success") {
+                alert("✅ Tenant deleted successfully (ESP confirmed).");
+            } else if (status === "failed") {
+                alert("❌ Tenant delete failed. Please try again.");
+            }
+
+            // Clear the status after showing message
+            db.ref("system/delete/status").remove();
+            });
+
+     let tenantToDelete = null; // store the selected tenant temporarily
+
+     function handleDeleteTenant(fingerprintId) {
+            if (!fingerprintId) return;
+
+            tenantToDelete = fingerprintId; // remember which tenant we want to delete
+            document.getElementById("delete-modal").classList.remove("hidden"); // show modal
+            }
+
+              // When user confirms delete
+            document.getElementById("confirm-delete").addEventListener("click", async () => {
+                if (!tenantToDelete) return;
+
+                try {
+                    // Instead of deleting directly, signal ESP32
+                    await db.ref("system/delete").set({
+                    active: true,
+                    tenantId: tenantToDelete
+                    });
+
+                    console.log(`Delete request sent for Tenant ID: ${tenantToDelete}`);
+                    errorMessage = null;
+                } catch (e) {
+                    console.error("Delete Failed: ", e);
+                    errorMessage = "Failed to send delete request. Check database rules.";
+                } finally {
+                    tenantToDelete = null;
+                    document.getElementById("delete-modal").classList.add("hidden"); // hide modal
+                }
+                });
+
+
+            // When user cancels delete
+            document.getElementById("cancel-delete").addEventListener("click", () => {
+                tenantToDelete = null;
+                document.getElementById("delete-modal").classList.add("hidden");
+            });
+
+
+            // Enrollment Logic
+            let currentEnrollTenantId = null;
+
+                function startEnrollment() {
+                // Open Tenant ID modal instead of using prompt()
+                document.getElementById("tenantIdModal").classList.remove("hidden");
+                }
+
+                function confirmTenantId() {
+                const tenantId = document.getElementById("tenantIdInput").value.trim();
+                if (!tenantId) return;
+
+                currentEnrollTenantId = tenantId;
+
+                // Trigger enroll mode on ESP
+                db.ref("system/enroll").set({
+                    active: true,
+                    tenantId: tenantId,
+                    step: "fingerprint"
+                });
+
+                closeTenantIdModal();
+                showStatus("Enrollment Started", "Tenant should place finger now.");
+                }
+
+                function closeTenantIdModal() {
+                document.getElementById("tenantIdInput").value = "";
+                document.getElementById("tenantIdModal").classList.add("hidden");
+                }
+
+                // Listen for ESP status
+                db.ref("system/enroll/status").on("value", snap => {
+                const status = snap.val();
+                if (!status) return;
+
+                if (status === "fingerprint_success") {
+                    openEnrollModal();  // now show your House + Phone form
+                } else if (status === "error") {
+                    showStatus("Error", "Enrollment failed. Try again.");
+                }
+                });
+
+                function openEnrollModal() {
+                document.getElementById("enrollModal").classList.remove("hidden");
+
+                document.getElementById("enrollForm").onsubmit = async (e) => {
+                    e.preventDefault();
+                    const house = document.getElementById("tenantHouse").value;
+                    const phone = document.getElementById("tenantPhone").value;
+
+                    await db.ref("tenants/" + currentEnrollTenantId).update({
+                    id: currentEnrollTenantId,
+                    house: house,
+                    phone: phone, 
+                    status: "active",
+                    enrolled: true
+                    });
+
+
+                    // Reset enroll mode
+                    await db.ref("system/enroll").set({ active: false });
+
+                    closeEnrollModal();
+                    showStatus("Success", "Tenant successfully enrolled!");
+                };
+                }
+
+                function closeEnrollModal() {
+                document.getElementById("enrollModal").classList.add("hidden");
+                document.getElementById("enrollForm").reset();
+                }
+
+                // Generic status modal
+                function showStatus(title, message) {
+                document.getElementById("statusTitle").innerText = title;
+                document.getElementById("statusMessage").innerText = message;
+                document.getElementById("statusModal").classList.remove("hidden");
+                }
+
+                function closeStatusModal() {
+                document.getElementById("statusModal").classList.add("hidden");
+                }
+
+
+
+    </script>
+</body>
+</html>
